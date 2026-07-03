@@ -1,0 +1,324 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>UTMパラメーター付き短縮URL作成ツール</title>
+<style>
+  :root {
+    --bg: #f4f6fa;
+    --card: #ffffff;
+    --primary: #2563eb;
+    --primary-hover: #1d4ed8;
+    --text: #1e293b;
+    --muted: #64748b;
+    --border: #e2e8f0;
+    --success: #16a34a;
+    --error: #dc2626;
+    --radius: 12px;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body {
+    font-family: "Hiragino Kaku Gothic ProN", "Hiragino Sans", "Yu Gothic", Meiryo, sans-serif;
+    background: var(--bg);
+    color: var(--text);
+    line-height: 1.6;
+    padding: 24px 16px 64px;
+  }
+  .container { max-width: 640px; margin: 0 auto; }
+  h1 { font-size: 22px; text-align: center; margin-bottom: 4px; }
+  .subtitle { text-align: center; color: var(--muted); font-size: 13px; margin-bottom: 24px; }
+  .card {
+    background: var(--card);
+    border-radius: var(--radius);
+    padding: 24px;
+    margin-bottom: 16px;
+    box-shadow: 0 1px 3px rgba(0,0,0,.08);
+  }
+  .step-label {
+    display: inline-block;
+    background: var(--primary);
+    color: #fff;
+    font-size: 12px;
+    font-weight: bold;
+    border-radius: 999px;
+    padding: 2px 12px;
+    margin-bottom: 12px;
+  }
+  label { display: block; font-size: 13px; font-weight: 600; margin-bottom: 4px; }
+  label .req { color: var(--error); font-size: 11px; margin-left: 4px; }
+  label .opt { color: var(--muted); font-size: 11px; font-weight: normal; margin-left: 4px; }
+  .hint { font-size: 11px; color: var(--muted); margin: -2px 0 6px; }
+  input[type="text"], input[type="url"] {
+    width: 100%;
+    padding: 10px 12px;
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    font-size: 14px;
+    margin-bottom: 14px;
+    transition: border-color .15s;
+  }
+  input:focus { outline: none; border-color: var(--primary); }
+  .btn {
+    display: block;
+    width: 100%;
+    padding: 12px;
+    border: none;
+    border-radius: 8px;
+    background: var(--primary);
+    color: #fff;
+    font-size: 15px;
+    font-weight: bold;
+    cursor: pointer;
+    transition: background .15s;
+  }
+  .btn:hover { background: var(--primary-hover); }
+  .btn:disabled { background: #94a3b8; cursor: not-allowed; }
+  .result-box {
+    display: none;
+    margin-top: 16px;
+  }
+  .result-box.show { display: block; }
+  .result-row {
+    display: flex;
+    gap: 8px;
+    align-items: stretch;
+  }
+  .result-url {
+    flex: 1;
+    background: #f8fafc;
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    padding: 10px 12px;
+    font-size: 13px;
+    word-break: break-all;
+    font-family: Menlo, Consolas, monospace;
+  }
+  .copy-btn {
+    flex-shrink: 0;
+    padding: 0 16px;
+    border: 1px solid var(--primary);
+    border-radius: 8px;
+    background: #fff;
+    color: var(--primary);
+    font-size: 13px;
+    font-weight: bold;
+    cursor: pointer;
+    white-space: nowrap;
+    transition: all .15s;
+  }
+  .copy-btn:hover { background: var(--primary); color: #fff; }
+  .copy-btn.copied { background: var(--success); border-color: var(--success); color: #fff; }
+  .result-title { font-size: 13px; font-weight: 600; margin: 14px 0 6px; }
+  .error-msg {
+    display: none;
+    color: var(--error);
+    font-size: 13px;
+    margin-top: 10px;
+    background: #fef2f2;
+    border: 1px solid #fecaca;
+    border-radius: 8px;
+    padding: 10px 12px;
+  }
+  .error-msg.show { display: block; }
+  .spinner {
+    display: inline-block;
+    width: 14px; height: 14px;
+    border: 2px solid rgba(255,255,255,.4);
+    border-top-color: #fff;
+    border-radius: 50%;
+    animation: spin .7s linear infinite;
+    vertical-align: -2px;
+    margin-right: 6px;
+  }
+  @keyframes spin { to { transform: rotate(360deg); } }
+  footer { text-align: center; font-size: 11px; color: var(--muted); margin-top: 24px; }
+</style>
+</head>
+<body>
+<div class="container">
+  <h1>UTMパラメーター付き短縮URL作成ツール</h1>
+  <p class="subtitle">URLにUTMパラメーターを付けて、ワンクリックで短縮URLに変換</p>
+
+  <!-- STEP 1: URL入力とパラメーター -->
+  <div class="card">
+    <span class="step-label">STEP 1　URLとパラメーターを入力</span>
+
+    <label for="baseUrl">サイトURL<span class="req">必須</span></label>
+    <input type="url" id="baseUrl" placeholder="https://example.com/page" autocomplete="off">
+
+    <label for="utmSource">utm_source<span class="req">必須</span></label>
+    <p class="hint">流入元（例: instagram, google, newsletter, line）</p>
+    <input type="text" id="utmSource" placeholder="instagram" autocomplete="off">
+
+    <label for="utmMedium">utm_medium<span class="req">必須</span></label>
+    <p class="hint">メディア種別（例: social, cpc, email, banner）</p>
+    <input type="text" id="utmMedium" placeholder="social" autocomplete="off">
+
+    <label for="utmCampaign">utm_campaign<span class="req">必須</span></label>
+    <p class="hint">キャンペーン名（例: summer_sale_2026）</p>
+    <input type="text" id="utmCampaign" placeholder="summer_sale_2026" autocomplete="off">
+
+    <label for="utmTerm">utm_term<span class="opt">任意</span></label>
+    <p class="hint">検索キーワード（主に検索広告用）</p>
+    <input type="text" id="utmTerm" placeholder="" autocomplete="off">
+
+    <label for="utmContent">utm_content<span class="opt">任意</span></label>
+    <p class="hint">広告・リンクの識別（例: banner_a, text_link）</p>
+    <input type="text" id="utmContent" placeholder="" autocomplete="off">
+
+    <button class="btn" id="generateBtn">パラメーター付きURLを生成</button>
+    <div class="error-msg" id="genError"></div>
+  </div>
+
+  <!-- STEP 2: 生成結果と短縮 -->
+  <div class="card result-box" id="resultCard">
+    <span class="step-label">STEP 2　生成結果</span>
+
+    <p class="result-title">パラメーター付きURL</p>
+    <div class="result-row">
+      <div class="result-url" id="fullUrl"></div>
+      <button class="copy-btn" data-target="fullUrl">コピー</button>
+    </div>
+
+    <div style="margin-top:16px">
+      <button class="btn" id="shortenBtn">このURLを短縮する</button>
+    </div>
+    <div class="error-msg" id="shortenError"></div>
+
+    <div class="result-box" id="shortResult">
+      <p class="result-title">短縮URL</p>
+      <div class="result-row">
+        <div class="result-url" id="shortUrl"></div>
+        <button class="copy-btn" data-target="shortUrl">コピー</button>
+      </div>
+    </div>
+  </div>
+
+  <footer>短縮URLの生成には da.gd（予備: TinyURL）のAPIを利用しています。</footer>
+</div>
+
+<script>
+(function () {
+  var $ = function (id) { return document.getElementById(id); };
+
+  function buildUrl() {
+    var raw = $('baseUrl').value.trim();
+    var err = $('genError');
+    err.classList.remove('show');
+
+    if (!raw) return fail('サイトURLを入力してください。');
+    if (!/^https?:\/\//i.test(raw)) raw = 'https://' + raw;
+
+    var url;
+    try { url = new URL(raw); } catch (e) { return fail('URLの形式が正しくありません。'); }
+
+    var params = [
+      ['utm_source',   $('utmSource').value.trim()],
+      ['utm_medium',   $('utmMedium').value.trim()],
+      ['utm_campaign', $('utmCampaign').value.trim()],
+      ['utm_term',     $('utmTerm').value.trim()],
+      ['utm_content',  $('utmContent').value.trim()]
+    ];
+
+    var missing = params.slice(0, 3).filter(function (p) { return !p[1]; });
+    if (missing.length) {
+      return fail('必須項目（' + missing.map(function (p) { return p[0]; }).join(', ') + '）を入力してください。');
+    }
+
+    params.forEach(function (p) {
+      if (p[1]) url.searchParams.set(p[0], p[1]);
+    });
+
+    $('fullUrl').textContent = url.toString();
+    $('resultCard').classList.add('show');
+    $('shortResult').classList.remove('show');
+    $('shortenError').classList.remove('show');
+    $('resultCard').scrollIntoView({ behavior: 'smooth', block: 'start' });
+
+    function fail(msg) {
+      err.textContent = msg;
+      err.classList.add('show');
+      return false;
+    }
+  }
+
+  function shorten() {
+    var longUrl = $('fullUrl').textContent;
+    if (!longUrl) return;
+
+    var btn = $('shortenBtn');
+    var err = $('shortenError');
+    err.classList.remove('show');
+    btn.disabled = true;
+    btn.innerHTML = '<span class="spinner"></span>短縮中...';
+
+    // プレーンテキストで短縮URLを返すサービス（CORS対応確認済み）
+    var services = [
+      { endpoint: 'https://da.gd/shorten?url=', headers: { 'Accept': 'text/plain' } },
+      { endpoint: 'https://tinyurl.com/api-create.php?url=', headers: {} }
+    ];
+
+    function tryService(i) {
+      if (i >= services.length) {
+        btn.disabled = false;
+        btn.textContent = 'このURLを短縮する';
+        err.textContent = '短縮URLの生成に失敗しました。時間をおいて再度お試しください。';
+        err.classList.add('show');
+        return;
+      }
+      fetch(services[i].endpoint + encodeURIComponent(longUrl), { headers: services[i].headers })
+        .then(function (r) {
+          if (!r.ok) throw new Error('HTTP ' + r.status);
+          return r.text();
+        })
+        .then(function (text) {
+          var short = text.trim();
+          if (/^https?:\/\/\S+$/.test(short)) {
+            $('shortUrl').textContent = short;
+            $('shortResult').classList.add('show');
+            btn.disabled = false;
+            btn.textContent = 'このURLを短縮する';
+          } else {
+            throw new Error('invalid response');
+          }
+        })
+        .catch(function () { tryService(i + 1); });
+    }
+    tryService(0);
+  }
+
+  function copyText(text, btn) {
+    var done = function () {
+      var original = btn.textContent;
+      btn.textContent = '✓ コピー済み';
+      btn.classList.add('copied');
+      setTimeout(function () {
+        btn.textContent = original;
+        btn.classList.remove('copied');
+      }, 1600);
+    };
+    if (navigator.clipboard && window.isSecureContext) {
+      navigator.clipboard.writeText(text).then(done);
+    } else {
+      var ta = document.createElement('textarea');
+      ta.value = text;
+      document.body.appendChild(ta);
+      ta.select();
+      document.execCommand('copy');
+      document.body.removeChild(ta);
+      done();
+    }
+  }
+
+  $('generateBtn').addEventListener('click', buildUrl);
+  $('shortenBtn').addEventListener('click', shorten);
+  document.querySelectorAll('.copy-btn').forEach(function (b) {
+    b.addEventListener('click', function () {
+      copyText($(b.dataset.target).textContent, b);
+    });
+  });
+})();
+</script>
+</body>
+</html>
